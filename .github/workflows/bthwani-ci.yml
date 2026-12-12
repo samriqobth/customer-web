@@ -1,0 +1,40 @@
+name: BTHWANI Customer Web CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: customer-web-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      FLEETBASE_HOST: http://127.0.0.1:18000
+      STOREFRONT_KEY: store_test_placeholder
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.22.0"
+      - name: Install pinned package manager
+        run: npm install --prefix "$RUNNER_TEMP/bthwani-pnpm" --no-save --ignore-scripts --no-audit --no-fund pnpm@11.0.9
+      - name: Install locked dependencies
+        run: node "$RUNNER_TEMP/bthwani-pnpm/node_modules/pnpm/dist/pnpm.mjs" install --frozen-lockfile --ignore-scripts
+      - name: Lint
+        run: node "$RUNNER_TEMP/bthwani-pnpm/node_modules/pnpm/dist/pnpm.mjs" run lint
+      - name: Typecheck
+        run: node "$RUNNER_TEMP/bthwani-pnpm/node_modules/pnpm/dist/pnpm.mjs" run typecheck
+      - name: Unit tests
+        run: node "$RUNNER_TEMP/bthwani-pnpm/node_modules/pnpm/dist/pnpm.mjs" run test
+      - name: Build
+        run: node "$RUNNER_TEMP/bthwani-pnpm/node_modules/pnpm/dist/pnpm.mjs" run build
